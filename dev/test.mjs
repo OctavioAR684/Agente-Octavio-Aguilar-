@@ -79,6 +79,16 @@ assert.match(withAffiliate("https://www.amazon.com.mx/s?k=nike", "Amazon México
 assert.equal(withAffiliate("https://www.liverpool.com.mx/x", "Liverpool", cfg), "https://red.example/?u=" + encodeURIComponent("https://www.liverpool.com.mx/x"));
 assert.equal(withAffiliate("https://www.coppel.com/x", "Coppel", cfg), "https://www.coppel.com/x");
 
+// Palabras descriptivas no deben vaciar los resultados
+const aud = rank("audifonos sony inalambricos", [
+  { title: "Audífonos Sony WH-CH520 Bluetooth", store: "Coppel", price: 899, url: "https://a" },
+  { title: "Sony WH-1000XM5 Audífonos con cancelación de ruido", store: "Liverpool", price: 6999, url: "https://b" },
+  { title: "Audífonos Sony WF-C510 inalámbricos", store: "Walmart", price: 999, url: "https://c" },
+  { title: "Audífonos JBL Tune 520BT", store: "Elektra", price: 799, url: "https://d" },
+]);
+assert.equal(aud.filter(r => /Sony/.test(r.title)).length, 3, "trae los Sony aunque digan Bluetooth");
+assert.ok(!aud.some(r => /JBL/.test(r.title)), "no mezcla otra marca");
+
 const code = "abc123def456";
 [st, d] = await call("/api/watch", { method: "PUT", body: JSON.stringify({ code, items: [{ id: "f", name: "freidora ninja foodi dz201", target: 3000 }], telegram: "12345" }) });
 assert.equal(st, 200); assert.equal(d.items.length, 1);

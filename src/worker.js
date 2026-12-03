@@ -133,7 +133,7 @@ function providers(env) {
 /* ---- entender la búsqueda ---- */
 const STOP = new Set("de del la el los las un una unos unas para con sin y o en por al su sus mi que tipo marca modelo nuevo nueva original barato barata precio oferta".split(" "));
 const FIX = { tennis: "tenis", tennys: "tenis", tenys: "tenis", zapatilla: "tenis", zapatillas: "tenis", sneakers: "tenis", celular: "celular", cel: "celular", tele: "television", tv: "television", pantalla: "pantalla", lap: "laptop", compu: "computadora" };
-const SOFT = new Set("hombre hombres mujer mujeres caballero caballeros dama damas nino nina ninos ninas unisex adulto juvenil infantil color negro negra blanco blanca azul rojo roja gris".split(" "));
+const SOFT = new Set("inalambrico inalambricos bluetooth wireless smart inteligente portatil digital electrico electrica automatico automatica pulgada pulgadas grande chico mini pro max plus nuevo hombre hombres mujer mujeres caballero caballeros dama damas nino nina ninos ninas unisex adulto juvenil infantil color negro negra blanco blanca azul rojo roja gris".split(" "));
 // Quita la talla/medida ("talla 27", "27 mx", "#27") porque los listados casi nunca la incluyen
 function parseQuery(q) {
   let t = plain(q);
@@ -152,6 +152,7 @@ function parseQuery(q) {
 }
 // Palabras de tipo de producto: ayudan, pero la marca o el modelo son los que deciden
 const GENERIC = new Set("teni zapato zapatilla calzado bota sandalia playera camisa camiseta pantalon jean short sudadera chamarra gorra mochila ropa pantalla television celular telefono smartphone laptop computadora audifono bocina tablet reloj consola freidora licuadora refrigerador lavadora estufa horno microonda cafetera aspiradora colchon silla mesa perfume crema producto articulo".split(" "));
+const BRANDS = new Set("nike adidas puma reebok vans converse skechers jordan fila asics newbalance under charly flexi pirma sony samsung apple iphone ipad macbook airpods lg xiaomi redmi motorola huawei honor oppo realme hp dell lenovo asus acer msi toshiba ninja oster hamilton tfal mabe whirlpool frigidaire hisense tcl jbl bose philips panasonic nintendo playstation xbox huggies kleenbebe pampers absorsec chicco graco dewalt truper makita bosch stanley".split(" "));
 const INTL = /ebay|aliexpress|temu|wish|shein|banggood|alibaba/i;
 
 function rank(q, rows) {
@@ -163,7 +164,11 @@ function rank(q, rows) {
     return { ...r, match: key.length ? hits / key.length : 1, total: r.price + (r.ship || 0), intl: INTL.test(r.store || "") };
   });
   all = all.filter(r => { const k = r.store + "|" + r.price + "|" + plain(r.title).slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; });
-  const imp = key.filter(w => !GENERIC.has(w)), gen = key.filter(w => GENERIC.has(w));
+  const titles = all.map(r => plain(r.title).split(/[^a-z0-9]+/).map(w => FIX[w] || w).join(" "));
+  const freq = w => (titles.length ? titles.filter(t => t.includes(w)).length / titles.length : 0);
+  // Obligatorias: marcas conocidas, y palabras que traen al menos 30% de los resultados (la tienda las usa de verdad)
+  const cand = key.filter(w => !GENERIC.has(w));
+  const imp = cand.filter(w => BRANDS.has(w) || freq(w) >= 0.3), gen = key.filter(w => GENERIC.has(w));
   all.forEach(r => {
     const t = plain(r.title).split(/[^a-z0-9]+/).map(w => FIX[w] || w).join(" ");
     r.impOk = imp.every(w => t.includes(w));
@@ -191,7 +196,7 @@ function rank(q, rows) {
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s5:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s6:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
