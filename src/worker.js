@@ -158,7 +158,7 @@ function rank(q, rows) {
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s:" + normQ(q);
+  const key = "s3:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
