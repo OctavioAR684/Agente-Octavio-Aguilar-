@@ -82,6 +82,23 @@ async function serpapi(q, env) {
   }));
 }
 
+// Respaldo: búsqueda de Amazon México vía SerpApi (solo cuando Google Shopping no encuentra la marca)
+async function serpAmazon(q, env) {
+  const u = new URL("https://serpapi.com/search.json");
+  u.search = new URLSearchParams({ engine: "amazon", amazon_domain: "amazon.com.mx", k: q, language: "es_MX", api_key: env.SERPAPI_KEY }).toString();
+  const r = await fetch(u);
+  if (!r.ok) throw new Error(`SerpApi Amazon respondió ${r.status}`);
+  const d = await r.json();
+  if (d.error) throw new Error(d.error);
+  const rows = [...(d.organic_results || []), ...(d.product_ads && d.product_ads.products || [])];
+  return rows.map(x => {
+    const price = num(x.extracted_price ?? (x.price && (x.price.value ?? x.price.raw)) ?? x.price);
+    const was = num(x.extracted_old_price ?? (x.old_price && (x.old_price.value ?? x.old_price)) ?? 0);
+    const link = https(x.link_clean) || https(x.link) || (x.asin ? `https://www.amazon.com.mx/dp/${x.asin}` : "");
+    return { title: x.title, store: "Amazon México", price, was: was > price ? was : 0, ship: 0, shipNote: x.prime || x.is_prime ? "Prime" : "", url: link, img: https(x.thumbnail), rating: num(x.rating), reviews: num(x.reviews) };
+  });
+}
+
 async function mlToken(env) {
   const cached = env.KV && (await env.KV.get("ml:token", "json"));
   if (cached && cached.exp > Date.now() + 60_000) return cached.token;
@@ -208,7 +225,7 @@ function rank(q, rows) {
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s8:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s9:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
@@ -217,6 +234,15 @@ async function search(q, env, { fresh = false } = {}) {
     try { const rows = await Promise.race([fn(searchQ, env), new Promise((_, rej) => setTimeout(() => rej(new Error("Tardó demasiado")), 9000))]); return { name, ok: true, count: rows.length, ms: Date.now() - t, rows }; }
     catch (e) { return { name, ok: false, count: 0, ms: Date.now() - t, error: String(e.message || e), rows: [] }; }
   }));
+  // ¿Google no trajo suficientes productos de la marca pedida? Completa con Amazon México.
+  if (env.SERPAPI_KEY && !env.NO_AMAZON_FALLBACK) {
+    const firstPass = rank(q, settled.flatMap(s => s.rows)).filter(r => !r.similar && !r.intl && !r.suspect);
+    if (firstPass.length < 4) {
+      const t = Date.now();
+      try { const rows = await Promise.race([serpAmazon(searchQ, env), new Promise((_, rej) => setTimeout(() => rej(new Error("Tardó demasiado")), 9000))]); settled.push({ name: "Amazon México", ok: true, count: rows.length, ms: Date.now() - t, rows }); }
+      catch (e) { settled.push({ name: "Amazon México", ok: false, count: 0, ms: Date.now() - t, error: String(e.message || e), rows: [] }); }
+    }
+  }
   const aff = affConfig(env);
   const results = rank(q, settled.flatMap(s => s.rows.map(r => ({ ...r, provider: s.name })))).map(r => {
     const direct = directUrl(r);
@@ -269,7 +295,8 @@ async function handle(req, env) {
       // Diagnóstico: títulos crudos que devuelve cada fuente (sin caché)
       const searchQ = url.searchParams.get("asis") === "1" ? q : parseQuery(q).searchQ;
       const out = {}; env.__debugKeys = [];
-      for (const [name, fn] of providers(env)) { try { out[name] = (await fn(searchQ, env)).map(r => `${r.store} | ${r.price} | ${r.title}`); } catch (e) { out[name] = String(e.message || e); } }
+      const provs = providers(env).concat(env.SERPAPI_KEY ? [["Amazon México", serpAmazon]] : []);
+      for (const [name, fn] of provs) { try { out[name] = (await fn(searchQ, env)).map(r => `${r.store} | ${r.price} | ${r.title}`); } catch (e) { out[name] = String(e.message || e); } }
       const stats = {};
       for (const [name, lines] of Object.entries(out)) {
         if (!Array.isArray(lines)) { stats[name] = lines; continue; }

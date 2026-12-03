@@ -13,7 +13,7 @@ const sent = [];
 globalThis.fetch = async (url, opt = {}) => {
   const u = String(url);
   const ok = body => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
-  if (u.startsWith("https://serpapi.com/")) {
+  if (u.startsWith("https://serpapi.com/") && u.includes("engine=google_shopping")) {
     assert.match(u, /gl=mx/);
     return ok({ shopping_results: [
       { title: "Freidora de aire Ninja Foodi DZ201 7.6 L", source: "Walmart.com.mx", extracted_price: 3054, extracted_old_price: 4499, link: "https://www.walmart.com.mx/ip/x", thumbnail: "https://img/x.jpg", delivery: "Envío gratis" },
@@ -22,6 +22,9 @@ globalThis.fetch = async (url, opt = {}) => {
       { title: "Freidora Ninja Foodi DZ201 usada", source: "Mercado Libre", extracted_price: 1500, link: "https://x", second_hand_condition: "usado" },
       { title: "Licuadora Oster", source: "Coppel", extracted_price: 999, link: "https://www.coppel.com/x" },
     ] });
+  }
+  if (u.startsWith("https://serpapi.com/") && u.includes("engine=amazon")) {
+    return ok({ organic_results: [{ title: "Sony WH-CH520 Audífonos Inalámbricos", extracted_price: 899, link_clean: "https://www.amazon.com.mx/dp/B0BS1QCFHX", thumbnail: "https://m.media-amazon.com/x.jpg", rating: 4.5, reviews: 1200 }] });
   }
   if (u === "https://api.mercadolibre.com/oauth/token") { assert.match(String(opt.body), /grant_type=client_credentials/); return ok({ access_token: "APP_USR-test", expires_in: 21600 }); }
   if (u.startsWith("https://api.mercadolibre.com/sites/MLM/search")) {
@@ -90,6 +93,11 @@ const aud = rank("audifonos sony inalambricos", [
 ]);
 assert.equal(aud.filter(r => /Sony/.test(r.title)).length, 3, "trae los Sony aunque digan Bluetooth");
 assert.ok(!aud.some(r => /JBL/.test(r.title)), "no mezcla otra marca");
+
+// Respaldo con Amazon cuando Google no trae la marca
+const [, au] = await call("/api/search?q=audifonos%20sony%20inalambricos");
+assert.ok(au.providers.some(p => p.name === "Amazon México" && p.ok), "usa Amazon de respaldo");
+assert.ok(au.results.some(r => /Sony/.test(r.title) && r.url.startsWith("https://www.amazon.com.mx/")), "trae Sony con enlace directo a Amazon");
 
 const code = "abc123def456";
 [st, d] = await call("/api/watch", { method: "PUT", body: JSON.stringify({ code, items: [{ id: "f", name: "freidora ninja foodi dz201", target: 3000 }], telegram: "12345" }) });
