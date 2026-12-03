@@ -74,6 +74,7 @@ async function serpapi(q, env) {
   // Google agrupa a veces los resultados en varias secciones; se leen todas
   const groups = [d.shopping_results, d.inline_shopping_results, ...(d.categorized_shopping_results || []).map(c => c.shopping_results), ...(d.featured_shopping_results ? [d.featured_shopping_results] : [])];
   if (env.__debugKeys) env.__debugKeys.push(Object.keys(d).map(k => `${k}:${Array.isArray(d[k]) ? d[k].length : typeof d[k]}`).join(", "));
+  if (env.__debugKeys) env.__debugKeys.push("second_hand:" + groups.filter(Array.isArray).flat().filter(x => x && x.second_hand_condition).length);
   return groups.filter(Array.isArray).flat().filter(x => x && !x.second_hand_condition).map(x => ({
     title: x.title, store: storeName(x.source), price: num(x.extracted_price), was: num(x.extracted_old_price),
     ship: 0, shipNote: x.delivery || "",
@@ -261,7 +262,15 @@ async function handle(req, env) {
       const { searchQ } = parseQuery(q);
       const out = {}; env.__debugKeys = [];
       for (const [name, fn] of providers(env)) { try { out[name] = (await fn(searchQ, env)).map(r => `${r.store} | ${r.price} | ${r.title}`); } catch (e) { out[name] = String(e.message || e); } }
-      return json({ searchQ, keys: env.__debugKeys, raw: out });
+      const stats = {};
+      for (const [name, lines] of Object.entries(out)) {
+        if (!Array.isArray(lines)) { stats[name] = lines; continue; }
+        const stores = {}; for (const l of lines) { const st = l.split(" | ")[0].replace(/ - .*/, ""); stores[st] = (stores[st] || 0) + 1; }
+        const words = {}; for (const w of parseQuery(q).key) words[w] = lines.filter(l => plain(l).includes(w)).length;
+        stats[name] = { total: lines.length, stores, words };
+      }
+      if (url.searchParams.get("stats") === "1") return json({ searchQ, keys: env.__debugKeys, stats });
+      return json({ searchQ, keys: env.__debugKeys, stats, raw: out });
     }
     return json(await search(q, env));
   }
