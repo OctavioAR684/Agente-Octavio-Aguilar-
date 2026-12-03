@@ -219,13 +219,16 @@ function rank(q, rows) {
   // posibles accesorios: muy por debajo de la mediana
   const sorted = out.map(r => r.total).sort((a, b) => a - b);
   const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
-  out.forEach(r => (r.suspect = median > 0 && r.total < median * 0.3));
+  // Accesorio: si el título lo dice (funda, cable, almohadillas…) o si cuesta menos del 15% de lo normal
+  const ACC = /\b(funda|fundas|case|estuche|cable|cargador|forro|protector|mica|repuesto|refaccion|almohadilla|almohadillas|soporte|correa|plantilla|agujeta|agujetas|calcetin|calcetines|adaptador|control remoto|filtro)\b/;
+  const qHasAcc = ACC.test(plain(q));
+  out.forEach(r => (r.suspect = (!qHasAcc && ACC.test(plain(r.title))) || (median > 0 && r.total < median * 0.15)));
   out.sort((a, b) => a.suspect - b.suspect || (a.similar || false) - (b.similar || false) || a.intl - b.intl || a.total - b.total);
   return out.slice(0, 60).map(({ match, impOk, genOk, ...r }) => r);
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s9:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s10:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
@@ -291,7 +294,7 @@ async function handle(req, env) {
   if (p === "/api/search") {
     const q = (url.searchParams.get("q") || "").trim().slice(0, 80);
     if (q.length < 2) return json({ error: "Escribe al menos 2 letras" }, 400);
-    if (url.searchParams.get("debug") === "1") {
+    if (url.searchParams.get("debug") === "1" && env.DEBUG_KEY && url.searchParams.get("key") === env.DEBUG_KEY) {
       // Diagnóstico: títulos crudos que devuelve cada fuente (sin caché)
       const searchQ = url.searchParams.get("asis") === "1" ? q : parseQuery(q).searchQ;
       const out = {}; env.__debugKeys = [];

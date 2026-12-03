@@ -54,6 +54,7 @@ assert.equal(real[0].img, "https://http2.mlstatic.com/a.jpg"); // http → https
 assert.ok(!d.results.some(r => /usada/i.test(r.title)), "descarta usados");
 assert.ok(!d.results.some(r => /Licuadora/.test(r.title)), "descarta lo que no coincide");
 { const f = d.results.find(r => /Forro/.test(r.title)); assert.ok(!f || f.suspect, "accesorios fuera o marcados"); }
+assert.ok((await import("../src/worker.js")).rank("audifonos sony", [{ title: "Sony EX14AP audífonos", store: "A", price: 139, url: "https://a" }, { title: "Sony WH-1000XM5 audífonos", store: "B", price: 6999, url: "https://b" }, { title: "Sony WH-CH520 audífonos", store: "C", price: 899, url: "https://c" }]).every(r => !r.suspect), "un modelo barato no es accesorio");
 assert.equal(d.results.find(r => r.store === "Walmart").was, 4499);
 const [, d2] = await call("/api/search?q=freidora%20ninja%20foodi%20dz201");
 assert.equal(d2.cached, true);
