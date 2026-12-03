@@ -58,7 +58,7 @@ assert.equal(d2.cached, true);
 // Búsqueda con talla y palabras de relleno: no debe quedar vacía
 const { rank, parseQuery } = await import("../src/worker.js");
 const pq = parseQuery("Tennis nike para hombre talla 27");
-assert.equal(pq.searchQ, "nike tenis hombre"); assert.equal(pq.size, "27");
+assert.equal(pq.searchQ, "nike tenis"); assert.equal(pq.gender, "h"); assert.equal(pq.size, "27");
 const tenis = rank("Tennis nike para hombre talla 27", [
   { title: "Tenis Nike Court Vision Low Hombre", store: "Liverpool", price: 1499, url: "https://a" },
   { title: "Nike Air Max SC", store: "Innovasport", price: 1899, url: "https://b" },
@@ -68,6 +68,8 @@ const tenis = rank("Tennis nike para hombre talla 27", [
 ]);
 assert.ok(!tenis.some(r => /Kapsen/.test(r.title)), "si pides Nike, no muestra otras marcas");
 assert.ok(tenis.find(r => /Air Max/.test(r.title)).similar, "Nike sin la palabra tenis queda como parecido");
+const g = rank("tenis nike hombre", [{ title: "Tenis Nike Revolution 7 Mujer", store: "Liverpool", price: 999, url: "https://x" }, { title: "Tenis Nike Revolution 7 Hombre", store: "Coppel", price: 1099, url: "https://y" }]);
+assert.ok(g.find(r => /Mujer/.test(r.title)).similar && !g.find(r => /Hombre/.test(r.title)).similar, "si pides de hombre, lo de mujer queda como parecido");
 assert.ok(tenis.length >= 3, "trae resultados aunque el título no tenga la talla");
 assert.ok(!tenis.some(r => /Gorra/.test(r.title)), "descarta lo que no tiene nada que ver");
 assert.ok(tenis.find(r => r.store.startsWith("eBay")).intl, "marca tiendas internacionales");

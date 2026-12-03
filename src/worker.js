@@ -150,9 +150,13 @@ function parseQuery(q) {
   // "tennis nike para hombre talla 27" -> "nike tenis hombre"
   const useful = words.filter(w => !STOP.has(w));
   const isGen = w => GENERIC.has(stem(w));
-  const ordered = useful.filter(w => !isGen(w) && !SOFT.has(w)).concat(useful.filter(isGen), useful.filter(w => SOFT.has(w)));
-  const searchQ = (ordered.length ? ordered : words).join(" ");
-  return { searchQ: searchQ || plain(q), key, size };
+  // Lo que se manda a Google: marca/modelo + tipo de producto. Las palabras como "hombre" o "inalámbrico"
+  // confunden a Google Shopping (devuelve otras cosas), así que solo se usan para ordenar aquí.
+  const core = useful.filter(w => !isGen(w) && !SOFT.has(w)).concat(useful.filter(isGen));
+  const searchQ = (core.length ? core : useful.length ? useful : words).join(" ");
+  const soft = useful.filter(w => SOFT.has(w));
+  const gender = soft.some(w => /^(hombre|hombres|caballero|caballeros)$/.test(w)) ? "h" : soft.some(w => /^(mujer|mujeres|dama|damas)$/.test(w)) ? "m" : soft.some(w => /^(nino|nina|ninos|ninas|infantil|juvenil)$/.test(w)) ? "k" : "";
+  return { searchQ: searchQ || plain(q), key, size, gender };
 }
 // Palabras de tipo de producto: ayudan, pero la marca o el modelo son los que deciden
 const GENERIC = new Set("teni zapato zapatilla calzado bota sandalia playera camisa camiseta pantalon jean short sudadera chamarra gorra mochila ropa pantalla television celular telefono smartphone laptop computadora audifono bocina tablet reloj consola freidora licuadora refrigerador lavadora estufa horno microonda cafetera aspiradora colchon silla mesa perfume crema producto articulo".split(" "));
@@ -191,6 +195,10 @@ function rank(q, rows) {
     if (out.length < 4) { const extra = all.filter(r => !out.includes(r) && r.match > 0).sort((a, b) => b.match - a.match).slice(0, 20); extra.forEach(r => (r.similar = true)); out = out.concat(extra); }
   }
   if (!out.length) { out = all.slice(0, 15); out.forEach(r => (r.similar = true)); }
+  // Si pediste de hombre, lo de mujer o niño queda como "parecido" (y al revés)
+  const { gender } = parseQuery(q);
+  const G = { h: /\b(mujer|mujeres|dama|damas|nina|ninas|nino|ninos|infantil|juvenil|kids|women|womens)\b/, m: /\b(hombre|hombres|caballero|caballeros|nino|ninos|nina|ninas|men|mens)\b/, k: /\b(hombre|hombres|caballero|mujer|mujeres|dama|men|women)\b/ };
+  if (gender) out.forEach(r => { if (G[gender].test(plain(r.title))) r.similar = true; });
   // posibles accesorios: muy por debajo de la mediana
   const sorted = out.map(r => r.total).sort((a, b) => a - b);
   const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
@@ -200,7 +208,7 @@ function rank(q, rows) {
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s7:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s8:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
