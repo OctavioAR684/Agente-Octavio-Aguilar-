@@ -267,7 +267,7 @@ async function handle(req, env) {
     if (q.length < 2) return json({ error: "Escribe al menos 2 letras" }, 400);
     if (url.searchParams.get("debug") === "1") {
       // Diagnóstico: títulos crudos que devuelve cada fuente (sin caché)
-      const { searchQ } = parseQuery(q);
+      const searchQ = url.searchParams.get("asis") === "1" ? q : parseQuery(q).searchQ;
       const out = {}; env.__debugKeys = [];
       for (const [name, fn] of providers(env)) { try { out[name] = (await fn(searchQ, env)).map(r => `${r.store} | ${r.price} | ${r.title}`); } catch (e) { out[name] = String(e.message || e); } }
       const stats = {};
