@@ -55,6 +55,20 @@ assert.equal(d.results.find(r => r.store === "Walmart").was, 4499);
 const [, d2] = await call("/api/search?q=freidora%20ninja%20foodi%20dz201");
 assert.equal(d2.cached, true);
 
+// Búsqueda con talla y palabras de relleno: no debe quedar vacía
+const { rank, parseQuery } = await import("../src/worker.js");
+const pq = parseQuery("Tennis nike para hombre talla 27");
+assert.equal(pq.searchQ, "tenis nike para hombre"); assert.equal(pq.size, "27");
+const tenis = rank("Tennis nike para hombre talla 27", [
+  { title: "Tenis Nike Court Vision Low Hombre", store: "Liverpool", price: 1499, url: "https://a" },
+  { title: "Nike Air Max SC", store: "Innovasport", price: 1899, url: "https://b" },
+  { title: "Tenis Nike Revolution 7", store: "eBay - vendedor", price: 1200, url: "https://c" },
+  { title: "Gorra Adidas", store: "Coppel", price: 300, url: "https://d" },
+]);
+assert.ok(tenis.length >= 3, "trae resultados aunque el título no tenga la talla");
+assert.ok(!tenis.some(r => /Gorra/.test(r.title)), "descarta lo que no tiene nada que ver");
+assert.ok(tenis.find(r => r.store.startsWith("eBay")).intl, "marca tiendas internacionales");
+
 const code = "abc123def456";
 [st, d] = await call("/api/watch", { method: "PUT", body: JSON.stringify({ code, items: [{ id: "f", name: "freidora ninja foodi dz201", target: 3000 }], telegram: "12345" }) });
 assert.equal(st, 200); assert.equal(d.items.length, 1);

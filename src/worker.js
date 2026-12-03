@@ -102,20 +102,45 @@ function providers(env) {
 }
 
 /* ------------------------------------------------------------- búsqueda unificada */
+/* ---- entender la búsqueda ---- */
+const STOP = new Set("de del la el los las un una unos unas para con sin y o en por al su sus mi que tipo marca modelo nuevo nueva original barato barata precio oferta".split(" "));
+const FIX = { tennis: "tenis", tennys: "tenis", tenys: "tenis", zapatilla: "tenis", zapatillas: "tenis", sneakers: "tenis", celular: "celular", cel: "celular", tele: "television", tv: "television", pantalla: "pantalla", lap: "laptop", compu: "computadora" };
+const SOFT = new Set("hombre hombres mujer mujeres caballero caballeros dama damas nino nina ninos ninas unisex adulto juvenil infantil color negro negra blanco blanca azul rojo roja gris".split(" "));
+// Quita la talla/medida ("talla 27", "27 mx", "#27") porque los listados casi nunca la incluyen
+function parseQuery(q) {
+  let t = plain(q);
+  const size = (t.match(/\b(?:talla|tallas|numero|num|no\.?|size|#)\s*([0-9]{1,2}(?:[.,]5)?)\b/) || [])[1] || "";
+  t = t.replace(/\b(?:talla|tallas|numero|num|no\.?|size|#)\s*[0-9]{1,2}(?:[.,]5)?\b/g, " ").replace(/\s+/g, " ").trim();
+  const words = t.split(" ").filter(Boolean).map(w => FIX[w] || w);
+  const searchQ = words.join(" ");
+  const stem = w => (w.length > 4 && w.endsWith("es") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+  const key = words.filter(w => w.length > 1 && !STOP.has(w) && !SOFT.has(w) && !/^\d+$/.test(w)).map(stem);
+  return { searchQ: searchQ || plain(q), key, size };
+}
+const INTL = /ebay|aliexpress|temu|wish|shein|banggood|alibaba/i;
+
 function rank(q, rows) {
-  const words = plain(q).split(/\s+/).filter(w => w.length > 2);
+  const { key } = parseQuery(q);
   const seen = new Set();
-  let out = rows.filter(r => r.price > 0 && r.url).map(r => {
-    const t = plain(r.title);
-    const hits = words.filter(w => t.includes(w)).length;
-    return { ...r, match: words.length ? hits / words.length : 1, total: r.price + (r.ship || 0) };
-  }).filter(r => r.match >= 0.5 || r.demo);
-  out = out.filter(r => { const k = r.store + "|" + r.price + "|" + plain(r.title).slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; });
+  let all = rows.filter(r => r.price > 0 && r.url).map(r => {
+    const t = plain(r.title).split(/[^a-z0-9]+/).map(w => FIX[w] || w).join(" ");
+    const hits = key.filter(w => t.includes(w)).length;
+    return { ...r, match: key.length ? hits / key.length : 1, total: r.price + (r.ship || 0), intl: INTL.test(r.store || "") };
+  });
+  all = all.filter(r => { const k = r.store + "|" + r.price + "|" + plain(r.title).slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; });
+  let out = all.filter(r => r.match >= 0.6 || r.demo);
+  // Pocas coincidencias exactas: completa con las más parecidas, marcadas como "parecido"
+  if (out.length < 4) {
+    const extra = all.filter(r => !out.includes(r) && r.match > 0).sort((a, b) => b.match - a.match).slice(0, 20);
+    extra.forEach(r => (r.similar = true));
+    out = out.concat(extra);
+  }
+  if (!out.length) { out = all.slice(0, 15); out.forEach(r => (r.similar = true)); }
   // posibles accesorios: muy por debajo de la mediana
   const sorted = out.map(r => r.total).sort((a, b) => a - b);
   const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
   out.forEach(r => (r.suspect = median > 0 && r.total < median * 0.3));
-  out.sort((a, b) => a.suspect - b.suspect || a.total - b.total);
+  out.sort((a, b) => a.suspect - b.suspect || (a.similar || false) - (b.similar || false) || a.intl - b.intl || a.total - b.total);
   return out.slice(0, 60).map(({ match, ...r }) => r);
 }
 
@@ -123,13 +148,14 @@ async function search(q, env, { fresh = false } = {}) {
   const key = "s:" + normQ(q);
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
+  const { searchQ, size } = parseQuery(q);
   const settled = await Promise.all(srcs.map(async ([name, fn]) => {
     const t = Date.now();
-    try { const rows = await Promise.race([fn(q, env), new Promise((_, rej) => setTimeout(() => rej(new Error("Tardó demasiado")), 9000))]); return { name, ok: true, count: rows.length, ms: Date.now() - t, rows }; }
+    try { const rows = await Promise.race([fn(searchQ, env), new Promise((_, rej) => setTimeout(() => rej(new Error("Tardó demasiado")), 9000))]); return { name, ok: true, count: rows.length, ms: Date.now() - t, rows }; }
     catch (e) { return { name, ok: false, count: 0, ms: Date.now() - t, error: String(e.message || e), rows: [] }; }
   }));
   const results = rank(q, settled.flatMap(s => s.rows.map(r => ({ ...r, provider: s.name }))));
-  const data = { q, ts: new Date().toISOString(), demo: settled.some(s => s.name === "Demostración"), providers: settled.map(({ rows, ...s }) => s), results };
+  const data = { q, searchQ, size, ts: new Date().toISOString(), demo: settled.some(s => s.name === "Demostración"), providers: settled.map(({ rows, ...s }) => s), results };
   if (env.KV && results.length) await env.KV.put(key, JSON.stringify(data), { expirationTtl: CACHE_TTL });
   return { ...data, cached: false };
 }
@@ -227,4 +253,4 @@ export default {
   },
 };
 
-export { search, rank, normQ };
+export { search, rank, normQ, parseQuery };

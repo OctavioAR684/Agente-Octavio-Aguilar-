@@ -9,13 +9,51 @@ const toast = m => { const t = $("toast"); t.textContent = m; t.classList.add("o
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
 const E = encodeURIComponent, D = q => E(q.trim().replace(/\s+/g, "-"));
+// Tiendas oficiales para buscar directo. Etiquetas: g=general, m=moda/calzado/deporte, e=electrónica, h=hogar, s=súper, f=farmacia
 const DIRECT = [
-  ["Mercado Libre", q => `https://listado.mercadolibre.com.mx/${D(q)}`], ["Amazon", q => `https://www.amazon.com.mx/s?k=${E(q)}`],
-  ["Walmart", q => `https://www.walmart.com.mx/search?q=${E(q)}`], ["Liverpool", q => `https://www.liverpool.com.mx/tienda?s=${E(q)}`],
-  ["Coppel", q => `https://www.coppel.com/SearchDisplay?searchTerm=${E(q)}`], ["Elektra", q => `https://www.elektra.mx/${E(q)}?_q=${E(q)}&map=ft`],
-  ["Costco", q => `https://www.costco.com.mx/search?text=${E(q)}`], ["Home Depot", q => `https://www.homedepot.com.mx/s/${E(q)}`],
-  ["Promodescuentos", q => `https://www.promodescuentos.com/search?q=${E(q)}`], ["Knasta", q => `https://knasta.com.mx/results?q=${E(q)}`],
+  ["Mercado Libre", "gmeh", q => `https://listado.mercadolibre.com.mx/${D(q)}`],
+  ["Amazon México", "gmeh", q => `https://www.amazon.com.mx/s?k=${E(q)}`],
+  ["Walmart", "gs", q => `https://www.walmart.com.mx/search?q=${E(q)}`],
+  ["Liverpool", "gmeh", q => `https://www.liverpool.com.mx/tienda?s=${E(q)}`],
+  ["Coppel", "gmeh", q => `https://www.coppel.com/SearchDisplay?searchTerm=${E(q)}`],
+  ["Nike", "m", q => `https://www.nike.com/mx/w?q=${E(q)}`],
+  ["Adidas", "m", q => `https://www.adidas.mx/search?q=${E(q)}`],
+  ["Puma", "m", q => `https://mx.puma.com/mx/es/search?q=${E(q)}`],
+  ["Innovasport", "m", q => `https://www.innovasport.com/search?text=${E(q)}`],
+  ["Martí", "m", q => `https://www.marti.mx/search?text=${E(q)}`],
+  ["Price Shoes", "m", q => `https://www.priceshoes.com/search?q=${E(q)}`],
+  ["Flexi", "m", q => `https://www.flexi.com.mx/search?q=${E(q)}`],
+  ["Palacio de Hierro", "m", q => `https://www.elpalaciodehierro.com/buscar?q=${E(q)}`],
+  ["Sears", "gmeh", q => `https://www.sears.com.mx/resultados/q=${E(q)}`],
+  ["Sanborns", "ge", q => `https://www.sanborns.com.mx/resultados/q=${E(q)}`],
+  ["Shein", "m", q => `https://www.shein.com.mx/pdsearch/${E(q)}/`],
+  ["Elektra", "ge", q => `https://www.elektra.mx/${E(q)}?_q=${E(q)}&map=ft`],
+  ["Cyberpuerta", "e", q => `https://www.cyberpuerta.mx/index.php?cl=search&searchparam=${E(q)}`],
+  ["Steren", "e", q => `https://www.steren.com.mx/catalogsearch/result/?q=${E(q)}`],
+  ["Office Depot", "eh", q => `https://www.officedepot.com.mx/officedepot/en/search/?text=${E(q)}`],
+  ["Home Depot", "h", q => `https://www.homedepot.com.mx/s/${E(q)}`],
+  ["Costco", "ghs", q => `https://www.costco.com.mx/search?text=${E(q)}`],
+  ["Sam's Club", "ghs", q => `https://www.sams.com.mx/search?q=${E(q)}`],
+  ["Bodega Aurrera", "s", q => `https://www.bodegaaurrera.com.mx/search?q=${E(q)}`],
+  ["Soriana", "s", q => `https://www.soriana.com/buscar?q=${E(q)}`],
+  ["Chedraui", "s", q => `https://www.chedraui.com.mx/${E(q)}?_q=${E(q)}&map=ft`],
+  ["Farmacias del Ahorro", "f", q => `https://www.fahorro.com/catalogsearch/result/?q=${E(q)}`],
+  ["Farmacias Guadalajara", "f", q => `https://www.farmaciasguadalajara.com/SearchDisplay?searchTerm=${E(q)}`],
+  ["Promodescuentos", "g", q => `https://www.promodescuentos.com/search?q=${E(q)}`],
+  ["Google Shopping", "g", q => `https://www.google.com/search?tbm=shop&gl=mx&hl=es-419&q=${E(q)}`],
 ];
+const KIND = [
+  ["m", /tenis|tennis|zapat|bota|sandalia|tacon|playera|camisa|pantalon|jean|vestido|sudadera|chamarra|ropa|calzado|deport|nike|adidas|puma|reebok|vans|converse|new balance|skechers|jordan|under armour|mochila|gorra|short|leggin|talla/],
+  ["e", /celular|iphone|samsung|xiaomi|motorola|laptop|computadora|pantalla|television|tv|audifono|bocina|tablet|ipad|consola|playstation|xbox|nintendo|monitor|impresora|camara|smartwatch|reloj|cargador|disco|memoria|router/],
+  ["h", /refrigerador|lavadora|secadora|estufa|horno|microondas|licuadora|freidora|cafetera|aspiradora|colchon|sala|comedor|silla|mesa|herramienta|taladro|pintura|ventilador|clima|minisplit|boiler/],
+  ["f", /medicamento|pastilla|vitamina|paracetamol|ibuprofeno|jarabe|crema|shampoo|panal|toallita|farmacia/],
+  ["s", /leche|cafe|aceite|arroz|frijol|azucar|huevo|cerveza|refresco|agua|detergente|jabon|papel|despensa|cereal/],
+];
+function storesFor(q) {
+  const t = plain(q), k = (KIND.find(([, re]) => re.test(t)) || ["g"])[0];
+  return DIRECT.filter(s => s[1].includes(k)).concat(DIRECT.filter(s => !s[1].includes(k) && s[1].includes("g"))).filter((s, i, a) => a.indexOf(s) === i);
+}
+
 
 /* ---------- estado ---------- */
 let code = LS.get("cz-code", "");
@@ -51,39 +89,43 @@ function view() {
   if (storeF !== "all") rows = rows.filter(r => r.store === storeF);
   rows = rows.slice();
   if (sort === "off") rows.sort((a, b) => (b.was ? 1 - b.price / b.was : 0) - (a.was ? 1 - a.price / a.was : 0));
-  else rows.sort((a, b) => a.total - b.total);
+  else rows.sort((a, b) => (a.intl || false) - (b.intl || false) || (a.similar || false) - (b.similar || false) || a.total - b.total);
   return rows;
 }
 
 function render() {
   const el = $("res");
-  const directLinks = q ? `<h3 style="font-size:18px;margin:26px 0 4px">Ver también directo en la tienda</h3><div class="links">${DIRECT.map(([n, f]) => `<a href="${esc(f(q))}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}</div>` : "";
+  const shops = q ? storesFor(q) : [];
+  const directLinks = q ? `<h3 style="font-size:18px;margin:26px 0 4px">Búscalo también directo en la tienda</h3><div class="links">${shops.map(([n, , f]) => `<a href="${esc(f(q))}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}</div>` : "";
+  const shopGrid = q ? `<div class="sgrid">${shops.slice(0, 12).map(([n, , f]) => `<a class="btn y" href="${esc(f(q))}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}</div>` : "";
   if (loading) { el.innerHTML = `<p class="mut">Buscando "${esc(q)}" en todas las fuentes…</p><div class="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`; return; }
   if (!data) {
     const rec = LS.get("cz-recent", []);
     el.innerHTML = `<div class="empty">Escribe un producto arriba para comparar precios al instante.${rec.length ? `<div class="links" style="justify-content:center;margin-top:14px">${rec.map(r => `<a href="#" data-s="${esc(r)}">${esc(r)}</a>`).join("")}</div>` : ""}</div>`; return;
   }
-  if (data.error) { el.innerHTML = `<div class="empty">No se pudo consultar precios en vivo: ${esc(data.error)}. Mientras tanto, abre la búsqueda directo en cada tienda:</div>${directLinks}`; return; }
+  if (data.error) { el.innerHTML = `<div class="demo"><b>No se pudo consultar precios en vivo</b> (${esc(data.error)}). Búscalo directo en las tiendas oficiales, ya con tu búsqueda escrita:</div>${shopGrid}${directLinks}`; return; }
   const all = data.results.filter(r => showSus || !r.suspect), rows = view();
   const stores = [...new Set(all.map(r => r.store))];
-  const best = all.slice().sort((a, b) => a.total - b.total)[0];
+  const pool = all.filter(r => !r.intl && !r.similar), best = (pool.length ? pool : all.filter(r => !r.intl).length ? all.filter(r => !r.intl) : all).slice().sort((a, b) => a.total - b.total)[0];
   const max = all.reduce((m, r) => Math.max(m, r.total), 0);
   const following = watch.items.some(i => plain(i.name) === plain(q));
   const prov = data.providers.map(p => `${p.name}: ${p.ok ? p.count + " resultados" : "sin respuesta"}`).join(" · ");
   el.innerHTML = `
     ${data.demo ? `<div class="demo"><b>Precios de demostración.</b> El servidor aún no tiene llaves de Google Shopping o Mercado Libre, así que estos precios son de ejemplo para probar la app. Sigue la guía para activar los reales.</div>` : ""}
+    ${data.size ? `<div class="demo" style="border-color:var(--line)">Buscamos <b>${esc(data.searchQ || q)}</b>. Las tiendas casi nunca ponen la talla en el listado: <b>confirma la talla ${esc(data.size)}</b> al abrir la oferta.</div>` : ""}
+    ${data.results.length && data.results.every(r => r.similar) ? `<div class="demo" style="border-color:var(--line)">No hubo coincidencias exactas; te mostramos los productos <b>más parecidos</b>. Prueba agregando el modelo (por ejemplo, "Air Max" o "Court Vision").</div>` : ""}
     ${best ? `<div class="hero"><div><span class="mut">Mejor precio para "${esc(q)}"</span><div class="big">${mxn(best.total)}</div>
       <div style="margin-top:6px"><span class="st">${esc(best.store)}</span> · <span class="mut">${esc(best.title)}</span></div>
       ${max > best.total ? `<span class="save" style="margin-top:8px">Hasta ${mxn(max - best.total)} menos que la opción más cara</span>` : ""}</div>
       <div class="acts"><a class="btn" href="${esc(https(best.url))}" target="_blank" rel="noopener">Ir a la tienda ↗</a>
-      <button class="btn alt" data-follow ${following ? "disabled" : ""}>${following ? "Ya lo sigues" : "Seguir precio"}</button>${canShare() ? `<button class="btn alt" data-share>Compartir</button>` : ""}</div></div>` : `<div class="empty">No encontramos precios confiables para "${esc(q)}". Prueba con la marca o el modelo.</div>`}
+      <button class="btn alt" data-follow ${following ? "disabled" : ""}>${following ? "Ya lo sigues" : "Seguir precio"}</button>${canShare() ? `<button class="btn alt" data-share>Compartir</button>` : ""}</div></div>` : `<div class="demo"><b>No encontramos precios en línea para "${esc(q)}".</b> Búscalo directo en las tiendas oficiales, ya con tu búsqueda escrita:</div>${shopGrid}`}
     ${all.length ? `<div class="chips" role="group" aria-label="Filtrar por tienda"><button data-f="all" aria-pressed="${storeF === "all"}">Todas (${all.length})</button>${stores.map(s => `<button data-f="${esc(s)}" aria-pressed="${storeF === s}">${esc(s)} (${all.filter(r => r.store === s).length})</button>`).join("")}</div>
     <div class="bar"><select id="sort" aria-label="Ordenar"><option value="total"${sort === "total" ? " selected" : ""}>Más barato primero</option><option value="off"${sort === "off" ? " selected" : ""}>Mayor descuento</option></select>
       <label class="chk"><input type="checkbox" id="sus"${showSus ? " checked" : ""}> Mostrar posibles accesorios</label></div>
     <div class="list">${rows.map(r => {
       const off = r.was > r.price ? Math.round((1 - r.price / r.was) * 100) : 0, img = https(r.img);
       return `<article class="of${r === best ? " best" : ""}">${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="ph">${esc(r.store.slice(0, 1))}</div>`}
-        <div><div class="st">${esc(r.store)}${r.suspect ? ' <span class="mut">· posible accesorio</span>' : ""}</div><h3>${esc(r.title)}</h3>
+        <div><div class="st">${esc(r.store)}${r.suspect ? ' <span class="mut">· posible accesorio</span>' : ""}${r.intl ? ' <span class="mut">· envío internacional</span>' : ""}${r.similar && !data.results.every(x => x.similar) ? ' <span class="mut">· parecido</span>' : ""}</div><h3>${esc(r.title)}</h3>
         <span class="mut">${r.ship ? "Envío " + mxn(r.ship) : esc(r.shipNote || "Envío según tienda")} · vía ${esc(r.provider)}</span></div>
         <div class="pr"><div>${off ? `<span class="was">${mxn(r.was)}</span> <span class="save g">-${off}%</span>` : ""}</div><b>${mxn(r.total)}</b>
         <a class="btn y sm" href="${esc(https(r.url))}" target="_blank" rel="noopener">Ver oferta ↗</a></div></article>`;
