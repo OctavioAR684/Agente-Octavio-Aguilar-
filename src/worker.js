@@ -222,13 +222,16 @@ function rank(q, rows) {
   // Accesorio: si el título lo dice (funda, cable, almohadillas…) o si cuesta menos del 15% de lo normal
   const ACC = /\b(funda|fundas|case|estuche|cable|cargador|forro|protector|mica|repuesto|refaccion|almohadilla|almohadillas|soporte|correa|plantilla|agujeta|agujetas|calcetin|calcetines|adaptador|control remoto|filtro)\b/;
   const qHasAcc = ACC.test(plain(q));
-  out.forEach(r => (r.suspect = (!qHasAcc && ACC.test(plain(r.title))) || (median > 0 && r.total < median * 0.15)));
+  // "para Sony", "compatible con iPhone": productos genéricos de otra marca
+  const brandsQ = key.filter(w => BRANDS.has(w));
+  const forOther = t => /\bcompatible(s)? con\b/.test(t) || brandsQ.some(b => new RegExp("\\b(para|p/|for)\\s+(el\\s+|la\\s+)?" + b + "\\b").test(t));
+  out.forEach(r => { const t = plain(r.title); r.suspect = (!qHasAcc && (ACC.test(t) || forOther(t))) || (median > 0 && r.total < median * 0.15); });
   out.sort((a, b) => a.suspect - b.suspect || (a.similar || false) - (b.similar || false) || a.intl - b.intl || a.total - b.total);
   return out.slice(0, 60).map(({ match, impOk, genOk, ...r }) => r);
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s10:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s11:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
