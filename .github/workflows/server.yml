@@ -1,13 +1,11 @@
 # Publica el servidor de precios en Cloudflare Workers.
-# Requiere el secreto CLOUDFLARE_API_TOKEN y la variable CF_KV_ID.
+# Normalmente lo hace "App Android" en cada cambio; este proceso sirve para publicar solo el servidor a mano.
+# Requiere el secreto CLOUDFLARE_API_TOKEN.
 # Las llaves de las fuentes (SERPAPI_KEY, ML_CLIENT_ID, ML_CLIENT_SECRET, TELEGRAM_BOT_TOKEN)
 # se copian de los secretos de GitHub a Cloudflare si existen.
 name: Servidor
 
 on:
-  push:
-    branches: [main, cazaofertas]
-    paths: ["src/**", "public/**", "wrangler.toml", ".github/workflows/server.yml"]
   workflow_dispatch:
 
 jobs:
@@ -25,16 +23,9 @@ jobs:
         if: env.HAS_CF == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_KV_ID: ${{ vars.CF_KV_ID }}
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
           ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
           ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
           ML_REFRESH_TOKEN: ${{ secrets.ML_REFRESH_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: |
-          [ -n "$CF_KV_ID" ] && sed -i "s/PEGA_AQUI_EL_ID_DE_KV/$CF_KV_ID/" wrangler.toml
-          npx wrangler deploy
-          for k in SERPAPI_KEY ML_CLIENT_ID ML_CLIENT_SECRET ML_REFRESH_TOKEN TELEGRAM_BOT_TOKEN; do
-            v="${!k}"; [ -n "$v" ] && printf '%s' "$v" | npx wrangler secret put "$k"
-          done
-          echo "Listo. Copia la dirección *.workers.dev de arriba en la variable CZ_API_URL de GitHub."
+        run: bash scripts/deploy-server.sh
