@@ -9,6 +9,9 @@ on:
     branches: [main, cazaofertas]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -62,6 +65,15 @@ jobs:
             -Pandroid.injected.signing.store.password='${{ secrets.ANDROID_KEYSTORE_PASSWORD }}' \
             -Pandroid.injected.signing.key.alias='${{ secrets.ANDROID_KEY_ALIAS }}' \
             -Pandroid.injected.signing.key.password='${{ secrets.ANDROID_KEY_PASSWORD }}'
+
+      - name: Publicar el APK para descarga directa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk cazaofertas.apk
+          TAG="v$(node -p "require('./package.json').version")-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" cazaofertas.apk --title "Cazaofertas MX $TAG (Android de prueba)" \
+            --notes "APK de prueba para instalar directo en Android. Descarga: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/cazaofertas.apk" --latest
 
       - uses: actions/upload-artifact@v4
         with:
