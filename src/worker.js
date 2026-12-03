@@ -33,6 +33,34 @@ const STORE_ALIASES = [
 ];
 const storeName = s => { const p = plain(s); for (const [re, n] of STORE_ALIASES) if (re.test(p)) return n; return String(s || "Tienda").slice(0, 60); };
 
+/* ------------------------------------------------------------------ afiliados */
+// AFFILIATES (secreto JSON) — ejemplo:
+// {"amazon":{"tag":"tutienda-20"},
+//  "mercadolibre":{"wrap":"https://...{url}"},
+//  "liverpool":{"wrap":"https://ad.admitad.com/g/XXXX/?ulp={url}"}}
+// "tag" agrega ?tag=... (Amazon); "wrap" envuelve el enlace con el de tu red de afiliados.
+function affConfig(env) {
+  let c = {};
+  try { c = JSON.parse(env.AFFILIATES || "{}"); } catch {}
+  if (env.AMAZON_TAG && !c.amazon) c.amazon = { tag: env.AMAZON_TAG };
+  return c;
+}
+const storeKey = s => plain(s).replace(/mexico|oficial|\.com\.mx|\.com|\.mx/g, "").replace(/[^a-z0-9]/g, "");
+function withAffiliate(url, store, cfg) {
+  const k = storeKey(store), conf = cfg[k] || (k.startsWith("amazon") ? cfg.amazon : k.startsWith("mercadolibre") ? cfg.mercadolibre : null);
+  if (!conf || !https(url)) return url;
+  if (conf.tag) { const u = new URL(url); u.searchParams.set("tag", conf.tag); return u.toString(); }
+  if (conf.wrap && conf.wrap.includes("{url}")) return conf.wrap.replace("{url}", encodeURIComponent(url));
+  return url;
+}
+// Amazon y Mercado Libre: lleva directo a la tienda (no a Google) para que cuente tu comisión
+function directUrl(r) {
+  const t = encodeURIComponent(String(r.title || "").slice(0, 90));
+  if (r.store === "Amazon México") return `https://www.amazon.com.mx/s?k=${t}`;
+  if (r.store === "Mercado Libre" && /google\./.test(r.url || "")) return `https://listado.mercadolibre.com.mx/${String(r.title || "").slice(0, 90).trim().replace(/\s+/g, "-").replace(/[^\w\-áéíóúñü]/gi, "")}`;
+  return r.url;
+}
+
 /* -------------------------------------------------------------- fuentes de precios */
 // Cada fuente devuelve [{title, store, price, was, ship, url, img, rating, reviews}]
 
@@ -163,7 +191,7 @@ function rank(q, rows) {
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s4:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s5:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
@@ -172,7 +200,11 @@ async function search(q, env, { fresh = false } = {}) {
     try { const rows = await Promise.race([fn(searchQ, env), new Promise((_, rej) => setTimeout(() => rej(new Error("Tardó demasiado")), 9000))]); return { name, ok: true, count: rows.length, ms: Date.now() - t, rows }; }
     catch (e) { return { name, ok: false, count: 0, ms: Date.now() - t, error: String(e.message || e), rows: [] }; }
   }));
-  const results = rank(q, settled.flatMap(s => s.rows.map(r => ({ ...r, provider: s.name }))));
+  const aff = affConfig(env);
+  const results = rank(q, settled.flatMap(s => s.rows.map(r => ({ ...r, provider: s.name })))).map(r => {
+    const direct = directUrl(r);
+    return { ...r, google: direct !== r.url ? r.url : undefined, url: withAffiliate(direct, r.store, aff), aff: withAffiliate(direct, r.store, aff) !== direct };
+  });
   const data = { q, searchQ, size, ts: new Date().toISOString(), demo: settled.some(s => s.name === "Demostración"), providers: settled.map(({ rows, ...s }) => s), results };
   if (env.KV && results.length) await env.KV.put(key, JSON.stringify(data), { expirationTtl: CACHE_TTL });
   return { ...data, cached: false };
@@ -211,7 +243,7 @@ async function handle(req, env) {
   const p = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PUT,POST,OPTIONS", "access-control-allow-headers": "content-type" } });
 
-  if (p === "/api/health") return json({ ok: true, providers: providers(env).map(x => x[0]), kv: !!env.KV, telegram: !!env.TELEGRAM_BOT_TOKEN });
+  if (p === "/api/health") return json({ ok: true, providers: providers(env).map(x => x[0]), kv: !!env.KV, telegram: !!env.TELEGRAM_BOT_TOKEN, affiliates: affConfig(env) });
 
   if (p === "/api/search") {
     const q = (url.searchParams.get("q") || "").trim().slice(0, 80);
@@ -278,4 +310,4 @@ export default {
   },
 };
 
-export { search, rank, normQ, parseQuery };
+export { search, rank, normQ, parseQuery, withAffiliate, affConfig };

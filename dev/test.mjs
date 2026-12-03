@@ -72,6 +72,13 @@ assert.ok(tenis.length >= 3, "trae resultados aunque el título no tenga la tall
 assert.ok(!tenis.some(r => /Gorra/.test(r.title)), "descarta lo que no tiene nada que ver");
 assert.ok(tenis.find(r => r.store.startsWith("eBay")).intl, "marca tiendas internacionales");
 
+// Enlaces de afiliado
+const { withAffiliate } = await import("../src/worker.js");
+const cfg = { amazon: { tag: "cazaofertas-20" }, liverpool: { wrap: "https://red.example/?u={url}" } };
+assert.match(withAffiliate("https://www.amazon.com.mx/s?k=nike", "Amazon México", cfg), /tag=cazaofertas-20/);
+assert.equal(withAffiliate("https://www.liverpool.com.mx/x", "Liverpool", cfg), "https://red.example/?u=" + encodeURIComponent("https://www.liverpool.com.mx/x"));
+assert.equal(withAffiliate("https://www.coppel.com/x", "Coppel", cfg), "https://www.coppel.com/x");
+
 const code = "abc123def456";
 [st, d] = await call("/api/watch", { method: "PUT", body: JSON.stringify({ code, items: [{ id: "f", name: "freidora ninja foodi dz201", target: 3000 }], telegram: "12345" }) });
 assert.equal(st, 200); assert.equal(d.items.length, 1);

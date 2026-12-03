@@ -19,7 +19,7 @@ echo "$OUT"
 URL=$(echo "$OUT" | grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -1)
 
 # 3) Llaves de las fuentes de precios (solo las que existan)
-for k in SERPAPI_KEY ML_CLIENT_ID ML_CLIENT_SECRET ML_REFRESH_TOKEN TELEGRAM_BOT_TOKEN; do
+for k in SERPAPI_KEY ML_CLIENT_ID ML_CLIENT_SECRET ML_REFRESH_TOKEN TELEGRAM_BOT_TOKEN AFFILIATES AMAZON_TAG; do
   v="${!k:-}"; [ -n "$v" ] && printf '%s' "$v" | $W secret put "$k" >/dev/null && echo "Llave $k cargada"
 done
 
