@@ -58,7 +58,7 @@ assert.equal(d2.cached, true);
 // Búsqueda con talla y palabras de relleno: no debe quedar vacía
 const { rank, parseQuery } = await import("../src/worker.js");
 const pq = parseQuery("Tennis nike para hombre talla 27");
-assert.equal(pq.searchQ, "tenis nike para hombre"); assert.equal(pq.size, "27");
+assert.equal(pq.searchQ, "nike tenis hombre"); assert.equal(pq.size, "27");
 const tenis = rank("Tennis nike para hombre talla 27", [
   { title: "Tenis Nike Court Vision Low Hombre", store: "Liverpool", price: 1499, url: "https://a" },
   { title: "Nike Air Max SC", store: "Innovasport", price: 1899, url: "https://b" },

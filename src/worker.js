@@ -112,9 +112,14 @@ function parseQuery(q) {
   const size = (t.match(/\b(?:talla|tallas|numero|num|no\.?|size|#)\s*([0-9]{1,2}(?:[.,]5)?)\b/) || [])[1] || "";
   t = t.replace(/\b(?:talla|tallas|numero|num|no\.?|size|#)\s*[0-9]{1,2}(?:[.,]5)?\b/g, " ").replace(/\s+/g, " ").trim();
   const words = t.split(" ").filter(Boolean).map(w => FIX[w] || w);
-  const searchQ = words.join(" ");
   const stem = w => (w.length > 4 && w.endsWith("es") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
   const key = words.filter(w => w.length > 1 && !STOP.has(w) && !SOFT.has(w) && !/^\d+$/.test(w)).map(stem);
+  // Google Shopping responde mucho mejor con marca/modelo primero y sin palabras de relleno:
+  // "tennis nike para hombre talla 27" -> "nike tenis hombre"
+  const useful = words.filter(w => !STOP.has(w));
+  const isGen = w => GENERIC.has(stem(w));
+  const ordered = useful.filter(w => !isGen(w) && !SOFT.has(w)).concat(useful.filter(isGen), useful.filter(w => SOFT.has(w)));
+  const searchQ = (ordered.length ? ordered : words).join(" ");
   return { searchQ: searchQ || plain(q), key, size };
 }
 // Palabras de tipo de producto: ayudan, pero la marca o el modelo son los que deciden
@@ -158,7 +163,7 @@ function rank(q, rows) {
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s3:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s4:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
