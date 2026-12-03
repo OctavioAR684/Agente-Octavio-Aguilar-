@@ -1,0 +1,30 @@
+name = "cazaofertas"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# La app (carpeta public/) se sirve desde el mismo dominio que la API.
+[assets]
+directory = "./public"
+
+# Almacenamiento para caché, listas de seguimiento e historial.
+# Crea el espacio con:  npx wrangler kv namespace create KV
+# y pega aquí el id que te devuelva.
+[[kv_namespaces]]
+binding = "KV"
+id = "PEGA_AQUI_EL_ID_DE_KV"
+
+# Revisión diaria de precios: 12:40 UTC = 6:40 a.m. en Ciudad de México
+[triggers]
+crons = ["40 12 * * *"]
+
+[vars]
+# "1" para mostrar también precios de demostración aunque haya llaves reales
+DEMO = "0"
+# Opcional: parámetros de afiliado que se agregan a los enlaces de Mercado Libre
+ML_AFFILIATE_PARAMS = ""
+
+# Llaves secretas (no van en este archivo). Se cargan con:
+#   npx wrangler secret put SERPAPI_KEY
+#   npx wrangler secret put ML_CLIENT_ID
+#   npx wrangler secret put ML_CLIENT_SECRET
+#   npx wrangler secret put TELEGRAM_BOT_TOKEN   (opcional, para avisos)

@@ -1,0 +1,8 @@
+{
+  "appId": "mx.cazaofertas.app",
+  "appName": "Cazaofertas MX",
+  "webDir": "www",
+  "backgroundColor": "#ffd400",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always" }
+}

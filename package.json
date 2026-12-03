@@ -1,0 +1,27 @@
+{
+  "name": "cazaofertas-mx",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Compara precios de tiendas de México en un clic.",
+  "scripts": {
+    "test": "node dev/test.mjs",
+    "dev": "node dev/server.mjs",
+    "build:www": "node scripts/build-www.mjs",
+    "android": "npm run build:www && npx cap sync android && npx cap open android",
+    "ios": "npm run build:www && npx cap sync ios && npx cap open ios",
+    "deploy:server": "npx wrangler deploy"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
+    "@capacitor-mlkit/barcode-scanning": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.0.0",
+    "wrangler": "^4.0.0"
+  }
+}

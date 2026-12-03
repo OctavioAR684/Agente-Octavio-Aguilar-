@@ -1,0 +1,73 @@
+// Pruebas sin internet: simula las respuestas de SerpApi, Mercado Libre y Telegram.
+//   node dev/test.mjs
+import assert from "node:assert/strict";
+import worker from "../src/worker.js";
+
+const store = new Map();
+const KV = {
+  async get(k, t) { const v = store.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; },
+  async put(k, v) { store.set(k, v); },
+  async list({ prefix }) { return { keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; },
+};
+const sent = [];
+globalThis.fetch = async (url, opt = {}) => {
+  const u = String(url);
+  const ok = body => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  if (u.startsWith("https://serpapi.com/")) {
+    assert.match(u, /gl=mx/);
+    return ok({ shopping_results: [
+      { title: "Freidora de aire Ninja Foodi DZ201 7.6 L", source: "Walmart.com.mx", extracted_price: 3054, extracted_old_price: 4499, link: "https://www.walmart.com.mx/ip/x", thumbnail: "https://img/x.jpg", delivery: "Envío gratis" },
+      { title: "Freidora de aire Ninja Foodi DZ201", source: "Liverpool", extracted_price: 3524.25, product_link: "https://www.google.com/shopping/product/1" },
+      { title: "Forro de silicona para freidora Ninja DZ201", source: "Amazon.com.mx", extracted_price: 189, link: "https://www.amazon.com.mx/dp/acc" },
+      { title: "Freidora Ninja Foodi DZ201 usada", source: "Mercado Libre", extracted_price: 1500, link: "https://x", second_hand_condition: "usado" },
+      { title: "Licuadora Oster", source: "Coppel", extracted_price: 999, link: "https://www.coppel.com/x" },
+    ] });
+  }
+  if (u === "https://api.mercadolibre.com/oauth/token") { assert.match(String(opt.body), /grant_type=client_credentials/); return ok({ access_token: "APP_USR-test", expires_in: 21600 }); }
+  if (u.startsWith("https://api.mercadolibre.com/sites/MLM/search")) {
+    assert.equal(opt.headers.authorization, "Bearer APP_USR-test");
+    return ok({ results: [
+      { title: "Freidora De Aire Ninja Foodi Dz201 6 En 1", price: 2899, original_price: 4699, permalink: "https://articulo.mercadolibre.com.mx/MLM-1", thumbnail: "http://http2.mlstatic.com/a.jpg", shipping: { free_shipping: true }, condition: "new" },
+      { title: "Freidora Ninja Foodi Dz201 usada", price: 1200, permalink: "https://articulo.mercadolibre.com.mx/MLM-2", condition: "used" },
+    ] });
+  }
+  if (u.startsWith("https://api.telegram.org/")) { sent.push(JSON.parse(opt.body)); return ok({ ok: true }); }
+  throw new Error("fetch inesperado: " + u);
+};
+
+const env = { KV, SERPAPI_KEY: "k", ML_CLIENT_ID: "id", ML_CLIENT_SECRET: "s", TELEGRAM_BOT_TOKEN: "t", DEMO: "0" };
+const call = async (path, init) => { const r = await worker.fetch(new Request("https://app.test" + path, init), env); return [r.status, await r.json()]; };
+
+let [st, d] = await call("/api/health");
+assert.deepEqual(d.providers, ["Google Shopping", "Mercado Libre API"]);
+
+[st, d] = await call("/api/search?q=freidora%20ninja%20foodi%20dz201");
+assert.equal(st, 200);
+assert.equal(d.demo, false);
+const real = d.results.filter(r => !r.suspect);
+assert.equal(real[0].store, "Mercado Libre");          // la más barata
+assert.equal(real[0].price, 2899);
+assert.equal(real[0].img, "https://http2.mlstatic.com/a.jpg"); // http → https
+assert.ok(!d.results.some(r => /usada/i.test(r.title)), "descarta usados");
+assert.ok(!d.results.some(r => /Licuadora/.test(r.title)), "descarta lo que no coincide");
+assert.ok(d.results.find(r => /Forro/.test(r.title)).suspect, "marca accesorios");
+assert.equal(d.results.find(r => r.store === "Walmart").was, 4499);
+const [, d2] = await call("/api/search?q=freidora%20ninja%20foodi%20dz201");
+assert.equal(d2.cached, true);
+
+const code = "abc123def456";
+[st, d] = await call("/api/watch", { method: "PUT", body: JSON.stringify({ code, items: [{ id: "f", name: "freidora ninja foodi dz201", target: 3000 }], telegram: "12345" }) });
+assert.equal(st, 200); assert.equal(d.items.length, 1);
+[st, d] = await call("/api/watch/refresh?code=" + code, { method: "POST" });
+assert.equal(d.items[0].last.best, 2899);
+assert.equal(d.alerts.length, 1);
+assert.equal(sent.length, 1); assert.match(sent[0].text, /tu objetivo/);
+[st] = await call("/api/watch/refresh?code=" + code, { method: "POST" });
+assert.equal(st, 429, "límite de una actualización por minuto");
+[st] = await call("/api/watch?code=../x");
+assert.equal(st, 400);
+
+await worker.scheduled({}, env);
+const w = JSON.parse(store.get("w:" + code));
+assert.equal(w.items[0].history.length, 1, "una lectura por día");
+console.log("Todas las pruebas pasaron ✔");
