@@ -71,7 +71,10 @@ async function serpapi(q, env) {
   if (!r.ok) throw new Error(`SerpApi respondió ${r.status}`);
   const d = await r.json();
   if (d.error) throw new Error(d.error);
-  return (d.shopping_results || []).filter(x => !x.second_hand_condition).map(x => ({
+  // Google agrupa a veces los resultados en varias secciones; se leen todas
+  const groups = [d.shopping_results, d.inline_shopping_results, ...(d.categorized_shopping_results || []).map(c => c.shopping_results), ...(d.featured_shopping_results ? [d.featured_shopping_results] : [])];
+  if (env.__debugKeys) env.__debugKeys.push(Object.keys(d).map(k => `${k}:${Array.isArray(d[k]) ? d[k].length : typeof d[k]}`).join(", "));
+  return groups.filter(Array.isArray).flat().filter(x => x && !x.second_hand_condition).map(x => ({
     title: x.title, store: storeName(x.source), price: num(x.extracted_price), was: num(x.extracted_old_price),
     ship: 0, shipNote: x.delivery || "",
     url: https(x.link) || https(x.product_link), img: https(x.thumbnail), rating: num(x.rating), reviews: num(x.reviews),
@@ -196,7 +199,7 @@ function rank(q, rows) {
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s6:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s7:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
@@ -256,9 +259,9 @@ async function handle(req, env) {
     if (url.searchParams.get("debug") === "1") {
       // Diagnóstico: títulos crudos que devuelve cada fuente (sin caché)
       const { searchQ } = parseQuery(q);
-      const out = {};
+      const out = {}; env.__debugKeys = [];
       for (const [name, fn] of providers(env)) { try { out[name] = (await fn(searchQ, env)).map(r => `${r.store} | ${r.price} | ${r.title}`); } catch (e) { out[name] = String(e.message || e); } }
-      return json({ searchQ, raw: out });
+      return json({ searchQ, keys: env.__debugKeys, raw: out });
     }
     return json(await search(q, env));
   }
