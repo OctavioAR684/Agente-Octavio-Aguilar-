@@ -117,6 +117,8 @@ function parseQuery(q) {
   const key = words.filter(w => w.length > 1 && !STOP.has(w) && !SOFT.has(w) && !/^\d+$/.test(w)).map(stem);
   return { searchQ: searchQ || plain(q), key, size };
 }
+// Palabras de tipo de producto: ayudan, pero la marca o el modelo son los que deciden
+const GENERIC = new Set("teni zapato zapatilla calzado bota sandalia playera camisa camiseta pantalon jean short sudadera chamarra gorra mochila ropa pantalla television celular telefono smartphone laptop computadora audifono bocina tablet reloj consola freidora licuadora refrigerador lavadora estufa horno microonda cafetera aspiradora colchon silla mesa perfume crema producto articulo".split(" "));
 const INTL = /ebay|aliexpress|temu|wish|shein|banggood|alibaba/i;
 
 function rank(q, rows) {
@@ -128,12 +130,23 @@ function rank(q, rows) {
     return { ...r, match: key.length ? hits / key.length : 1, total: r.price + (r.ship || 0), intl: INTL.test(r.store || "") };
   });
   all = all.filter(r => { const k = r.store + "|" + r.price + "|" + plain(r.title).slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; });
-  let out = all.filter(r => r.match >= 0.6 || r.demo);
-  // Pocas coincidencias exactas: completa con las más parecidas, marcadas como "parecido"
-  if (out.length < 4) {
-    const extra = all.filter(r => !out.includes(r) && r.match > 0).sort((a, b) => b.match - a.match).slice(0, 20);
-    extra.forEach(r => (r.similar = true));
-    out = out.concat(extra);
+  const imp = key.filter(w => !GENERIC.has(w)), gen = key.filter(w => GENERIC.has(w));
+  all.forEach(r => {
+    const t = plain(r.title).split(/[^a-z0-9]+/).map(w => FIX[w] || w).join(" ");
+    r.impOk = imp.every(w => t.includes(w));
+    r.genOk = !gen.length || gen.some(w => t.includes(w));
+  });
+  let out;
+  if (imp.length) {
+    // Con marca/modelo: solo productos que la tengan. Exactos primero, luego los que no dicen el tipo de producto
+    out = all.filter(r => r.demo || (r.impOk && r.genOk));
+    const near = all.filter(r => r.impOk && !r.genOk);
+    near.forEach(r => (r.similar = true));
+    out = out.concat(near);
+    if (!out.length) { out = all.filter(r => r.genOk && r.match > 0).slice(0, 20); out.forEach(r => (r.similar = true)); }
+  } else {
+    out = all.filter(r => r.match >= 0.6 || r.demo);
+    if (out.length < 4) { const extra = all.filter(r => !out.includes(r) && r.match > 0).sort((a, b) => b.match - a.match).slice(0, 20); extra.forEach(r => (r.similar = true)); out = out.concat(extra); }
   }
   if (!out.length) { out = all.slice(0, 15); out.forEach(r => (r.similar = true)); }
   // posibles accesorios: muy por debajo de la mediana
@@ -141,7 +154,7 @@ function rank(q, rows) {
   const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
   out.forEach(r => (r.suspect = median > 0 && r.total < median * 0.3));
   out.sort((a, b) => a.suspect - b.suspect || (a.similar || false) - (b.similar || false) || a.intl - b.intl || a.total - b.total);
-  return out.slice(0, 60).map(({ match, ...r }) => r);
+  return out.slice(0, 60).map(({ match, impOk, genOk, ...r }) => r);
 }
 
 async function search(q, env, { fresh = false } = {}) {

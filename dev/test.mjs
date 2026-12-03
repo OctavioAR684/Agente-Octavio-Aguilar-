@@ -50,7 +50,7 @@ assert.equal(real[0].price, 2899);
 assert.equal(real[0].img, "https://http2.mlstatic.com/a.jpg"); // http → https
 assert.ok(!d.results.some(r => /usada/i.test(r.title)), "descarta usados");
 assert.ok(!d.results.some(r => /Licuadora/.test(r.title)), "descarta lo que no coincide");
-assert.ok(d.results.find(r => /Forro/.test(r.title)).suspect, "marca accesorios");
+{ const f = d.results.find(r => /Forro/.test(r.title)); assert.ok(!f || f.suspect, "accesorios fuera o marcados"); }
 assert.equal(d.results.find(r => r.store === "Walmart").was, 4499);
 const [, d2] = await call("/api/search?q=freidora%20ninja%20foodi%20dz201");
 assert.equal(d2.cached, true);
@@ -64,7 +64,10 @@ const tenis = rank("Tennis nike para hombre talla 27", [
   { title: "Nike Air Max SC", store: "Innovasport", price: 1899, url: "https://b" },
   { title: "Tenis Nike Revolution 7", store: "eBay - vendedor", price: 1200, url: "https://c" },
   { title: "Gorra Adidas", store: "Coppel", price: 300, url: "https://d" },
+  { title: "Kapsen Tenis para Hombre ultraligeros", store: "Amazon México", price: 590, url: "https://e" },
 ]);
+assert.ok(!tenis.some(r => /Kapsen/.test(r.title)), "si pides Nike, no muestra otras marcas");
+assert.ok(tenis.find(r => /Air Max/.test(r.title)).similar, "Nike sin la palabra tenis queda como parecido");
 assert.ok(tenis.length >= 3, "trae resultados aunque el título no tenga la talla");
 assert.ok(!tenis.some(r => /Gorra/.test(r.title)), "descarta lo que no tiene nada que ver");
 assert.ok(tenis.find(r => r.store.startsWith("eBay")).intl, "marca tiendas internacionales");
