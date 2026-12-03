@@ -211,6 +211,13 @@ async function handle(req, env) {
   if (p === "/api/search") {
     const q = (url.searchParams.get("q") || "").trim().slice(0, 80);
     if (q.length < 2) return json({ error: "Escribe al menos 2 letras" }, 400);
+    if (url.searchParams.get("debug") === "1") {
+      // Diagnóstico: títulos crudos que devuelve cada fuente (sin caché)
+      const { searchQ } = parseQuery(q);
+      const out = {};
+      for (const [name, fn] of providers(env)) { try { out[name] = (await fn(searchQ, env)).map(r => `${r.store} | ${r.price} | ${r.title}`); } catch (e) { out[name] = String(e.message || e); } }
+      return json({ searchQ, raw: out });
+    }
     return json(await search(q, env));
   }
 
