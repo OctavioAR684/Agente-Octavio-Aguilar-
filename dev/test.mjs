@@ -85,6 +85,9 @@ const cfg = { amazon: { tag: "cazaofertas-20" }, liverpool: { wrap: "https://red
 assert.match(withAffiliate("https://www.amazon.com.mx/s?k=nike", "Amazon México", cfg), /tag=cazaofertas-20/);
 assert.equal(withAffiliate("https://www.liverpool.com.mx/x", "Liverpool", cfg), "https://red.example/?u=" + encodeURIComponent("https://www.liverpool.com.mx/x"));
 assert.equal(withAffiliate("https://www.coppel.com/x", "Coppel", cfg), "https://www.coppel.com/x");
+const mlCfg = (await import("../src/worker.js")).affConfig({ ML_AFF_WORD: "octavioaguilarramirez", ML_AFF_TOOL: "69147150" });
+const mlUrl = withAffiliate("https://listado.mercadolibre.com.mx/tenis-nike", "Mercado Libre", mlCfg);
+assert.match(mlUrl, /matt_word=octavioaguilarramirez/); assert.match(mlUrl, /matt_tool=69147150/);
 
 // Palabras descriptivas no deben vaciar los resultados
 const aud = rank("audifonos sony inalambricos", [

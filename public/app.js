@@ -100,6 +100,7 @@ function affLink(url, store) {
   const k = skey(store), c = AFF[k] || (k.startsWith("amazon") ? AFF.amazon : k.startsWith("mercadolibre") ? AFF.mercadolibre : null);
   if (!c || !https(url)) return url;
   try { if (c.tag) { const u = new URL(url); u.searchParams.set("tag", c.tag); return u.toString(); } } catch {}
+  try { if (c.params) { const u = new URL(url); for (const [k, v] of Object.entries(c.params)) u.searchParams.set(k, String(v)); return u.toString(); } } catch {}
   if (c.wrap && c.wrap.includes("{url}")) return c.wrap.replace("{url}", encodeURIComponent(url));
   return url;
 }

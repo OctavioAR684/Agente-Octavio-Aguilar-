@@ -22,6 +22,9 @@ crons = ["40 12 * * *"]
 DEMO = "0"
 # Opcional: parámetros de afiliado que se agregan a los enlaces de Mercado Libre
 ML_AFFILIATE_PARAMS = ""
+# Mercado Libre Afiliados (no son secretos: aparecen en cualquier enlace que compartes)
+ML_AFF_WORD = "octavioaguilarramirez"
+ML_AFF_TOOL = "69147150"
 
 # Llaves secretas (no van en este archivo). Se cargan con:
 #   npx wrangler secret put SERPAPI_KEY

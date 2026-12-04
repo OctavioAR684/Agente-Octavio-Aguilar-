@@ -43,6 +43,8 @@ function affConfig(env) {
   let c = {};
   try { c = JSON.parse(env.AFFILIATES || "{}"); } catch {}
   if (env.AMAZON_TAG && !c.amazon) c.amazon = { tag: env.AMAZON_TAG };
+  // Mercado Libre Afiliados: agrega matt_word y matt_tool a cada enlace
+  if (env.ML_AFF_WORD && env.ML_AFF_TOOL && !c.mercadolibre) c.mercadolibre = { params: { matt_word: env.ML_AFF_WORD, matt_tool: env.ML_AFF_TOOL } };
   return c;
 }
 const storeKey = s => plain(s).replace(/mexico|oficial|\.com\.mx|\.com|\.mx/g, "").replace(/[^a-z0-9]/g, "");
@@ -50,6 +52,7 @@ function withAffiliate(url, store, cfg) {
   const k = storeKey(store), conf = cfg[k] || (k.startsWith("amazon") ? cfg.amazon : k.startsWith("mercadolibre") ? cfg.mercadolibre : null);
   if (!conf || !https(url)) return url;
   if (conf.tag) { const u = new URL(url); u.searchParams.set("tag", conf.tag); return u.toString(); }
+  if (conf.params) { const u = new URL(url); for (const [k, v] of Object.entries(conf.params)) u.searchParams.set(k, String(v)); return u.toString(); }
   if (conf.wrap && conf.wrap.includes("{url}")) return conf.wrap.replace("{url}", encodeURIComponent(url));
   return url;
 }
@@ -231,7 +234,7 @@ function rank(q, rows) {
 }
 
 async function search(q, env, { fresh = false } = {}) {
-  const key = "s11:" + normQ(q); // cambia el número si cambia la forma de ordenar
+  const key = "s12:" + normQ(q); // cambia el número si cambia la forma de ordenar
   if (!fresh && env.KV) { const c = await env.KV.get(key, "json"); if (c) return { ...c, cached: true }; }
   const srcs = providers(env);
   const { searchQ, size } = parseQuery(q);
