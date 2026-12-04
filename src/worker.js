@@ -56,6 +56,23 @@ function withAffiliate(url, store, cfg) {
   if (conf.wrap && conf.wrap.includes("{url}")) return conf.wrap.replace("{url}", encodeURIComponent(url));
   return url;
 }
+// Búsqueda dentro de cada tienda: se usa cuando la tienda tiene enlace de afiliado configurado,
+// para que el usuario llegue directo a la tienda (con tu código) y no a la página de Google.
+const STORE_SEARCH = {
+  walmart: t => `https://www.walmart.com.mx/search?q=${t}`,
+  coppel: t => `https://www.coppel.com/SearchDisplay?searchTerm=${t}`,
+  shein: t => `https://www.shein.com.mx/pdsearch/${t}/`,
+  elektra: t => `https://www.elektra.mx/${t}?_q=${t}&map=ft`,
+  innovasport: t => `https://www.innovasport.com/search?text=${t}`,
+  liverpool: t => `https://www.liverpool.com.mx/tienda?s=${t}`,
+  sears: t => `https://www.sears.com.mx/resultados/q=${t}`,
+  sanborns: t => `https://www.sanborns.com.mx/resultados/q=${t}`,
+};
+function storeDirect(r, cfg) {
+  const k = storeKey(r.store);
+  if (!cfg[k] || !STORE_SEARCH[k] || !/google\./.test(r.url || "")) return r.url;
+  return STORE_SEARCH[k](encodeURIComponent(String(r.title || "").slice(0, 80)));
+}
 // Amazon y Mercado Libre: lleva directo a la tienda (no a Google) para que cuente tu comisión
 function directUrl(r) {
   const t = encodeURIComponent(String(r.title || "").slice(0, 90));
@@ -254,7 +271,7 @@ async function search(q, env, { fresh = false } = {}) {
   }
   const aff = affConfig(env);
   const results = rank(q, settled.flatMap(s => s.rows.map(r => ({ ...r, provider: s.name })))).map(r => {
-    const direct = directUrl(r);
+    const direct = storeDirect({ ...r, url: directUrl(r) }, aff);
     return { ...r, google: direct !== r.url ? r.url : undefined, url: withAffiliate(direct, r.store, aff), aff: withAffiliate(direct, r.store, aff) !== direct };
   });
   const data = { q, searchQ, size, ts: new Date().toISOString(), demo: settled.some(s => s.name === "Demostración"), providers: settled.map(({ rows, ...s }) => s), results };

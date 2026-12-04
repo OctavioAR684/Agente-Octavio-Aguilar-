@@ -104,6 +104,15 @@ const [, au] = await call("/api/search?q=audifonos%20sony%20inalambricos");
 assert.ok(au.providers.some(p => p.name === "Amazon México" && p.ok), "usa Amazon de respaldo");
 assert.ok(au.results.some(r => /Sony/.test(r.title) && r.url.startsWith("https://www.amazon.com.mx/")), "trae Sony con enlace directo a Amazon");
 
+// Tiendas con afiliado: el resultado abre directo en la tienda con el enlace envuelto
+{
+  const env2 = { ...env, AFFILIATES: JSON.stringify({ walmart: { wrap: "https://ad.admitad.com/g/xyz/?ulp={url}" } }) };
+  const r = await worker.fetch(new Request("https://app.test/api/search?q=freidora%20ninja%20foodi%20dz201%20x"), env2);
+  const d3 = await r.json();
+  const w = d3.results.find(x => x.store === "Walmart");
+  assert.ok(w.url.startsWith("https://ad.admitad.com/g/xyz/?ulp=" + encodeURIComponent("https://www.walmart.com.mx/")), "Walmart con enlace de afiliado");
+}
+
 const code = "abc123def456";
 [st, d] = await call("/api/watch", { method: "PUT", body: JSON.stringify({ code, items: [{ id: "f", name: "freidora ninja foodi dz201", target: 3000 }], telegram: "12345" }) });
 assert.equal(st, 200); assert.equal(d.items.length, 1);
